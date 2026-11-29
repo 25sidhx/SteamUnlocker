@@ -3,16 +3,58 @@
 SteamUnlocker Core — Download + install SteamDaddy-style unlocks.
 Primary: Contrary API (fast, no Steam login).
 Fallback: Steam protocol (CM/CDN direct, works when API is down).
+Auto-detects Steam installation on any PC.
 """
 
 import io
 import json
+import os
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
 import requests
+
+
+def detect_steam_path() -> Optional[str]:
+    """
+    Auto-detect Steam installation on any Windows PC.
+    Checks registry, common paths, and environment.
+    Returns the Steam root path or None.
+    """
+    import winreg
+
+    # 1. Registry (most reliable)
+    reg_paths = [
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Valve\Steam", "InstallPath"),
+        (winreg.HKEY_CURRENT_USER, r"SOFTWARE\Valve\Steam", "InstallPath"),
+    ]
+    for hkey, subkey, value in reg_paths:
+        try:
+            with winreg.OpenKey(hkey, subkey) as key:
+                path, _ = winreg.QueryValueEx(key, value)
+                if path and Path(path).exists():
+                    return str(path)
+        except Exception:
+            pass
+
+    # 2. Common install locations
+    common_paths = [
+        r"C:\Program Files (x86)\Steam",
+        r"C:\Program Files\Steam",
+        r"D:\Program Files (x86)\Steam",
+        r"D:\Program Files\Steam",
+        r"E:\Program Files (x86)\Steam",
+        str(Path.home() / "Steam"),
+        str(Path.home() / "Desktop" / "Steam"),
+    ]
+    for p in common_paths:
+        if Path(p).exists() and (Path(p) / "steam.exe").exists():
+            return str(p)
+
+    return None
 
 
 @dataclass
@@ -28,12 +70,18 @@ class UnlockResult:
 class SteamUnlocker:
     def __init__(
         self,
-        steam_root: str = r"C:\Program Files (x86)\Steam",
+        steam_root: Optional[str] = None,
         api_url: str = "https://steamdaddy.duckdns.org/api/download/{app_id}",
         api_token: str = "SD-7563-8BE3",
         user_agent: str = "SteamDaddy-Plugin/4.0.7",
     ):
-        self.steam_root = Path(steam_root)
+        # Auto-detect Steam if not provided
+        if steam_root:
+            self.steam_root = Path(steam_root)
+        else:
+            detected = detect_steam_path()
+            self.steam_root = Path(detected) if detected else Path(r"C:\Program Files (x86)\Steam")
+
         self.api_url = api_url
         self.api_token = api_token
         self.user_agent = user_agent

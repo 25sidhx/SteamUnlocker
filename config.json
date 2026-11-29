@@ -1,5 +1,5 @@
 {
-  "steam_root": "C:\\Program Files (x86)\\Steam",
+  "steam_root": null,
   "api_url": "https://steamdaddy.duckdns.org/api/download/{app_id}",
   "api_token": "SD-7563-8BE3",
   "user_agent": "SteamDaddy-Plugin/4.0.7"

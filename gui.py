@@ -47,7 +47,13 @@ class SteamUnlockerGUI:
         path_frame.pack(fill=tk.X)
         ttk.Label(path_frame, text="Steam path:").pack(side=tk.LEFT)
         self.path_var = tk.StringVar(value=str(self.unlocker.steam_root))
-        ttk.Entry(path_frame, textvariable=self.path_var, width=60).pack(side=tk.LEFT, padx=5, fill=tk.X, expand=True)
+        self.path_entry = ttk.Entry(path_frame, textvariable=self.path_var, width=50)
+        self.path_entry.pack(side=tk.LEFT, padx=5, fill=tk.X, expand=True)
+        ttk.Button(path_frame, text="Detect Steam", command=self.on_detect_steam).pack(side=tk.LEFT, padx=5)
+
+        # Steam status
+        self.steam_status_var = tk.StringVar(value="")
+        ttk.Label(path_frame, textvariable=self.steam_status_var, foreground="green").pack(side=tk.LEFT, padx=10)
 
         # Search results section
         search_frame = ttk.LabelFrame(self.root, text="Search Results", padding="10")
@@ -117,6 +123,28 @@ class SteamUnlockerGUI:
             self.log(f"[✗] Exception: {e}")
             self.status_var.set("Error")
             self.root.after(0, lambda: messagebox.showerror("Error", str(e)))
+
+    def on_detect_steam(self):
+        """Auto-detect Steam installation and update the path field."""
+        self.status_var.set("Detecting Steam...")
+        self.log("[>] Detecting Steam installation...")
+
+        from core import detect_steam_path
+        detected = detect_steam_path()
+
+        if detected:
+            self.path_var.set(detected)
+            self.unlocker.steam_root = Path(detected)
+            self.unlocker.lua_dir = self.unlocker.steam_root / "config" / "stplug-in"
+            self.unlocker.depotcache = self.unlocker.steam_root / "depotcache"
+            self.unlocker.sd_depotcache = self.unlocker.steam_root / "steamdaddy" / "depotcache"
+            self.steam_status_var.set(f"✓ Found: {detected}")
+            self.status_var.set("Steam detected")
+            self.log(f"[✓] Steam detected at: {detected}")
+        else:
+            self.steam_status_var.set("✗ Steam not found")
+            self.status_var.set("Steam not detected")
+            self.log("[✗] Steam not found — enter path manually")
 
     # ── Search by Game Name ──────────────────────────────────────────────
 
